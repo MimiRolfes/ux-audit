@@ -3,8 +3,10 @@ import { devices, type Browser, type BrowserContextOptions } from "playwright";
 import { BlockedAddressError, parseTargetUrl } from "./address.ts";
 import { runAxe, toFindings } from "./axe.ts";
 import { launchGuardedBrowser } from "./browser.ts";
+import { analyze, type Ask } from "./ki.ts";
+import { readOutline, type Line } from "./outline.ts";
 import { startGuardProxy, type GuardProxy, type ProxyOptions } from "./proxy.ts";
-import type { Report, Viewport } from "./report.ts";
+import { bySeverity, type Report, type Viewport } from "./report.ts";
 
 const AUDIT_TIMEOUT_MS = 60_000;
 const LOAD_TIMEOUT_MS = 30_000;
@@ -20,7 +22,7 @@ const deviceFor: Record<Viewport, BrowserContextOptions> = {
   Desktop: { viewport: { width: 1440, height: 900 } },
 };
 
-type Capture = { url: string; title: string; html: string; screenshot: string; axe: AxeResults };
+type Capture = { url: string; title: string; lines: Line[]; firstScreen: string; screenshot: string; axe: AxeResults };
 
 async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: Viewport): Promise<Capture> {
   const context = await browser.newContext({
@@ -52,6 +54,7 @@ async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: 
   // Manche Seiten laden dauerhaft nach, deshalb warten wir höchstens 5 Sekunden.
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
 
+  const firstScreen = await page.screenshot({ type: "jpeg", quality: 70, scale: "css", animations: "disabled" });
   const size = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
     height: document.documentElement.scrollHeight,
@@ -67,13 +70,14 @@ async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: 
   return {
     url: page.url(),
     title: await page.title(),
-    html: await page.content(),
+    lines: await readOutline(page),
+    firstScreen: firstScreen.toString("base64"),
     screenshot: `data:image/jpeg;base64,${screenshot.toString("base64")}`,
     axe: await runAxe(page),
   };
 }
 
-export async function audit(input: string, proxyOptions?: ProxyOptions): Promise<Report> {
+async function captureBoth(input: string, proxyOptions?: ProxyOptions): Promise<Record<Viewport, Capture>> {
   const url = parseTargetUrl(input);
   const proxy = await startGuardProxy(proxyOptions);
   let browser: Browser | undefined;
@@ -83,16 +87,11 @@ export async function audit(input: string, proxyOptions?: ProxyOptions): Promise
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new AuditError("Die Prüfung hat zu lange gedauert.")), AUDIT_TIMEOUT_MS);
     });
-    const [mobile, desktop] = await Promise.race([
+    const [Handy, Desktop] = await Promise.race([
       Promise.all([capture(browser, proxy, url, "Handy"), capture(browser, proxy, url, "Desktop")]),
       timeout,
     ]);
-    return {
-      url: desktop.url,
-      title: desktop.title,
-      screenshots: { Handy: mobile.screenshot, Desktop: desktop.screenshot },
-      findings: toFindings({ Handy: mobile.axe, Desktop: desktop.axe }),
-    };
+    return { Handy, Desktop };
   } catch (error) {
     if (error instanceof AuditError || error instanceof BlockedAddressError) throw error;
     console.error("Prüfung fehlgeschlagen:", error);
@@ -102,4 +101,25 @@ export async function audit(input: string, proxyOptions?: ProxyOptions): Promise
     await browser?.close();
     await proxy.close();
   }
+}
+
+export async function audit(input: string, options: { proxy?: ProxyOptions; ask?: Ask } = {}): Promise<Report> {
+  const { Handy, Desktop } = await captureBoth(input, options.proxy);
+  const { url, title } = Desktop;
+  const { findings, ki } = await analyze(
+    {
+      url,
+      title,
+      lines: { Handy: Handy.lines, Desktop: Desktop.lines },
+      firstScreens: { Handy: Handy.firstScreen, Desktop: Desktop.firstScreen },
+    },
+    options.ask,
+  );
+  return {
+    url,
+    title,
+    screenshots: { Handy: Handy.screenshot, Desktop: Desktop.screenshot },
+    findings: [...toFindings({ Handy: Handy.axe, Desktop: Desktop.axe }), ...findings].sort(bySeverity),
+    ki,
+  };
 }

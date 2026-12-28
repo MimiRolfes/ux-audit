@@ -1,0 +1,70 @@
+{
+  "https://www.w3.org/WAI/demos/bad/before/home.html": {
+    "hinweise": [
+      {
+        "kategorie": "Call-to-Action",
+        "problem": "Die Startseite nennt drei Dinge, die man tun kann, bietet dafür aber keinen Knopf an. Wer Tickets kaufen will, muss selbst die kleine Seitennavigation finden.",
+        "zitat": "Find out what's on, book tickets, and get the latest news.",
+        "schweregrad": "hoch",
+        "verbesserung": "Direkt unter dem Satz einen deutlichen Knopf „Tickets buchen“ setzen, daneben einen Link „Veranstaltungen ansehen“."
+      },
+      {
+        "kategorie": "Aufbau",
+        "problem": "Am Handy erscheint die verkleinerte Desktop-Ansicht mit drei Spalten. Texte und Links sind ohne Zoomen kaum zu lesen und schwer zu treffen.",
+        "zitat": "Welcome to CityLights",
+        "schweregrad": "hoch",
+        "verbesserung": "Auf schmalen Bildschirmen alle Spalten untereinander anordnen und die Schrift in normaler Größe zeigen."
+      },
+      {
+        "kategorie": "Call-to-Action",
+        "problem": "„Click here“ sagt nicht, wohin der Link führt. Zwei Links direkt untereinander heißen gleich, führen aber zu verschiedenen Themen.",
+        "zitat": "Click here",
+        "schweregrad": "mittel",
+        "verbesserung": "Das Ziel in den Linktext schreiben, zum Beispiel „Mehr über Killerbienen“."
+      },
+      {
+        "kategorie": "Verständlichkeit",
+        "problem": "Die Einleitung verspricht „important information“, darunter stehen aber nur Killerbienen, Zwiebeln und eine Artischocken-Hotline. Besucher verstehen nicht, was das mit der Stadt zu tun hat.",
+        "zitat": "Please see the following websites for important information.",
+        "schweregrad": "niedrig",
+        "verbesserung": "Den Bereich nach seinem Inhalt benennen oder weglassen."
+      }
+    ]
+  },
+  "https://playwright.dev/": {
+    "hinweise": [
+      {
+        "kategorie": "Verständlichkeit",
+        "problem": "Test, CLI und MCP stehen gleichwertig nebeneinander. Wer neu ist, erfährt nicht, welches der drei Produkte er braucht.",
+        "zitat": "Playwright MCP",
+        "schweregrad": "mittel",
+        "verbesserung": "Über die drei Karten eine kurze Entscheidungshilfe setzen, zum Beispiel „Tests schreiben? Nimm Playwright Test.“"
+      },
+      {
+        "kategorie": "Call-to-Action",
+        "problem": "„Get started“ verrät nicht, dass es nur um einen der drei Wege geht. Für CLI und MCP gibt es darunter eigene Einstiege, die anders heißen.",
+        "zitat": "Get started",
+        "schweregrad": "niedrig",
+        "verbesserung": "Den Knopf genauer benennen, zum Beispiel „Mit Tests starten“."
+      }
+    ]
+  },
+  "https://example.com/": {
+    "hinweise": [
+      {
+        "kategorie": "Call-to-Action",
+        "problem": "„Learn more“ sagt nicht, was man auf der nächsten Seite erfährt.",
+        "zitat": "Learn more",
+        "schweregrad": "niedrig",
+        "verbesserung": "Das Thema nennen, zum Beispiel „Learn more about example domains“."
+      },
+      {
+        "kategorie": "Aufbau",
+        "problem": "Dieser Hinweis ist absichtlich erfunden und zeigt, dass falsche Fundstellen verworfen werden.",
+        "zitat": "Jetzt kostenlos registrieren",
+        "schweregrad": "kritisch",
+        "verbesserung": "Entfällt."
+      }
+    ]
+  }
+}

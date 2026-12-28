@@ -34,7 +34,7 @@ export default function Home() {
   return (
     <main>
       <h1>Webseite prüfen</h1>
-      <p>Prüft eine einzelne Seite auf messbare Barrieren, am Handy und am Desktop.</p>
+      <p>Prüft eine einzelne Seite auf messbare Barrieren (axe) sowie Aufbau, Verständlichkeit und Call-to-Action (KI), am Handy und am Desktop.</p>
       <form onSubmit={submit}>
         <label htmlFor="url">Adresse der Webseite</label>
         <div className="row">

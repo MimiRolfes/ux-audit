@@ -47,9 +47,5 @@ export function toFindings(results: Record<Viewport, Pick<AxeResults, "violation
       }
     }
   }
-  return [...findings.values()].sort(
-    (a, b) =>
-      Number(a.needsReview) - Number(b.needsReview) ||
-      SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
-  );
+  return [...findings.values()];
 }

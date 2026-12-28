@@ -1,4 +1,4 @@
-import { VIEWPORTS, type Finding, type Report } from "../lib/report.ts";
+import { VIEWPORTS, type Finding, type KiInfo, type Report } from "../lib/report.ts";
 
 const MAX_LOCATIONS = 10;
 
@@ -9,6 +9,7 @@ function FindingItem({ finding }: { finding: Finding }) {
       <h4>{finding.problem}</h4>
       <p>
         <span className={`severity ${finding.severity}`}>Schweregrad: {finding.severity}</span> Quelle: {finding.source}
+        {finding.category && ` (${finding.category})`}
       </p>
       <details>
         <summary>
@@ -31,6 +32,13 @@ function FindingItem({ finding }: { finding: Finding }) {
   );
 }
 
+function kiText(ki: KiInfo): string {
+  if (ki.mode === "aus") return `KI-Analyse: nicht verfügbar. ${ki.reason}`;
+  const source = ki.mode === "test" ? "vorbereitete Testantwort, keine Live-Analyse" : "live mit Claude Sonnet 5.6";
+  const dropped = ki.dropped > 0 ? ` ${ki.dropped} verworfen, weil die genannte Stelle nicht auf der Seite steht.` : "";
+  return `KI-Analyse: ${source}.${dropped}`;
+}
+
 export function ReportView({ report }: { report: Report }) {
   const groups = [
     { title: "Gefundene Probleme", findings: report.findings.filter((finding) => !finding.needsReview) },
@@ -40,6 +48,7 @@ export function ReportView({ report }: { report: Report }) {
     <section aria-labelledby="report-title">
       <h2 id="report-title">Bericht: {report.title || report.url}</h2>
       <p>{report.url}</p>
+      <p>{kiText(report.ki)}</p>
       {groups.map(({ title, findings }) => (
         <section key={title}>
           <h3>{title} ({findings.length})</h3>
