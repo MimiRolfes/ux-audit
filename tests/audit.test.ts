@@ -67,6 +67,8 @@ test("Fehler werden mit Stelle, Schweregrad, Verbesserung und Ansicht gemeldet",
   assert.equal(contrast?.locations.length, 1);
   assert.equal(contrast?.locations[0]?.selector, "#blass");
   assert.deepEqual(contrast?.locations[0]?.viewports, ["Handy", "Desktop"]);
+  const box = contrast?.locations[0]?.boxes.Desktop;
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 100 && box.y > 0 && box.y + box.height <= 100);
   assert.match(contrast?.locations[0]?.fix ?? "", /unzureichenden Kontrast von 1\.\d+/);
 
   const image = findings.find((finding) => finding.id === "axe-fehler-image-alt");
@@ -102,7 +104,7 @@ test("die KI bekommt sichtbaren Text und Bilder, ihre Hinweise stehen im Bericht
     const hinweis = { kategorie: "Call-to-Action", problem: "Unklar", zitat: "Hier klicken", schweregrad: "mittel", verbesserung: "Ziel nennen" };
     return { mode: "test", answer: { hinweise: [hinweis, { ...hinweis, zitat: "Versteckt" }] } };
   });
-  assert.deepEqual(material?.lines.Desktop, [
+  assert.deepEqual(material?.lines.Desktop.map(({ tag, text }) => ({ tag, text })), [
     { tag: "h1", text: "Test" },
     { tag: "p", text: "Hallo" },
     { tag: "a", text: "Hier klicken" },

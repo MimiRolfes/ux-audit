@@ -6,6 +6,9 @@ export type Viewport = (typeof VIEWPORTS)[number];
 
 export const CATEGORIES = ["Aufbau", "Verständlichkeit", "Call-to-Action"] as const;
 
+/** Position im Screenshot, alle Werte in Prozent. */
+export type Box = { x: number; y: number; width: number; height: number };
+
 export type Location = {
   /** CSS-Selektor (axe) oder HTML-Element (KI). */
   selector: string;
@@ -14,6 +17,7 @@ export type Location = {
   /** Was genau an dieser Stelle zu verbessern ist. */
   fix: string;
   viewports: Viewport[];
+  boxes: Partial<Record<Viewport, Box>>;
 };
 
 export type Finding = {

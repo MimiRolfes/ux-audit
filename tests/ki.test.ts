@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { after, before, test } from "node:test";
-import { analyze, askClaude, askTestAnswers, KiAnswer, toKiFindings, type Material } from "../lib/ki.ts";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+import { analyze, createAskClaude, askTestAnswers, KiAnswer, toKiFindings, type Material } from "../lib/ki.ts";
+import { createBudget } from "../lib/limits.ts";
 import testAnswers from "../testdaten/ki-antworten.json" with { type: "json" };
 
 const lines = {
@@ -58,15 +62,20 @@ test("Testantworten haben die richtige Form und gelten nur für ihre Seite", asy
   assert.match(ki.mode === "aus" ? ki.reason : "", /Ohne API-Key/);
 });
 
+const budgetFile = join(mkdtempSync(join(tmpdir(), "ux-audit-")), "budget.json");
+const askClaude = createAskClaude(createBudget(budgetFile));
+const spent = () => JSON.parse(readFileSync(budgetFile, "utf8")).usd as number;
+
 // Ab hier spielt ein lokaler Server die Claude-API, damit der echte Aufruf ohne Kosten geprüft wird.
-let reply: { stop_reason: string; text: string };
+let reply: { stop_reason: string; text: string; status?: number };
 let sent: any;
 const api = createServer(async (req, res) => {
   sent = JSON.parse(Buffer.concat(await req.toArray()).toString());
   res.setHeader("content-type", "application/json");
+  if (reply.status) return void res.writeHead(reply.status).end("{}");
   res.end(JSON.stringify({
     id: "msg_1", type: "message", role: "assistant", model: sent.model, stop_reason: reply.stop_reason, stop_sequence: null,
-    content: [{ type: "text", text: reply.text }], usage: { input_tokens: 1, output_tokens: 1 },
+    content: [{ type: "text", text: reply.text }], usage: { input_tokens: 10_000, output_tokens: 2_000 },
   }));
 });
 const oldEnv = { ...process.env };
@@ -76,6 +85,7 @@ before(async () => {
   process.env.ANTHROPIC_API_KEY = "test";
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
 });
+beforeEach(() => rmSync(budgetFile, { force: true }));
 after(() => {
   process.env = oldEnv;
   api.close();
@@ -106,4 +116,21 @@ test("abgelehnte oder abgeschnittene Antworten werden nicht benutzt", async () =
     reply = { stop_reason, text: JSON.stringify({ hinweise: [hint("Los")] }) };
     assert.equal((await analyze(material, askClaude)).ki.mode, "aus", stop_reason);
   }
+});
+
+test("gebucht wird der echte Preis, bei Fehlern der API nichts", async () => {
+  reply = { stop_reason: "end_turn", text: JSON.stringify({ hinweise: [] }) };
+  await analyze(material, askClaude);
+  assert.equal(spent().toFixed(4), "0.0400"); // 10.000 x 2 $ + 2.000 x 10 $ pro Million
+  reply = { stop_reason: "end_turn", text: "", status: 500 };
+  assert.equal((await analyze(material, askClaude)).ki.mode, "aus");
+  assert.equal(spent().toFixed(4), "0.0400");
+});
+
+test("ist das Tagesbudget leer, geht keine Anfrage mehr raus", async () => {
+  createBudget(budgetFile)(0.3);
+  sent = null;
+  const { ki } = await analyze(material, askClaude);
+  assert.match(ki.mode === "aus" ? ki.reason : "", /Tagesbudget/);
+  assert.equal(sent, null);
 });

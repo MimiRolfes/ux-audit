@@ -4,9 +4,9 @@ import { BlockedAddressError, parseTargetUrl } from "./address.ts";
 import { runAxe, toFindings } from "./axe.ts";
 import { launchGuardedBrowser } from "./browser.ts";
 import { analyze, type Ask } from "./ki.ts";
-import { readOutline, type Line } from "./outline.ts";
+import { readBoxes, readOutline, type Line } from "./outline.ts";
 import { startGuardProxy, type GuardProxy, type ProxyOptions } from "./proxy.ts";
-import { bySeverity, type Report, type Viewport } from "./report.ts";
+import { bySeverity, type Box, type Report, type Viewport } from "./report.ts";
 
 const AUDIT_TIMEOUT_MS = 60_000;
 const LOAD_TIMEOUT_MS = 30_000;
@@ -22,7 +22,7 @@ const deviceFor: Record<Viewport, BrowserContextOptions> = {
   Desktop: { viewport: { width: 1440, height: 900 } },
 };
 
-type Capture = { url: string; title: string; lines: Line[]; firstScreen: string; screenshot: string; axe: AxeResults };
+type Capture = { url: string; title: string; lines: Line[]; firstScreen: string; screenshot: string; axe: AxeResults; boxes: Map<string, Box> };
 
 async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: Viewport): Promise<Capture> {
   const context = await browser.newContext({
@@ -59,21 +59,28 @@ async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: 
     width: document.documentElement.clientWidth,
     height: document.documentElement.scrollHeight,
   }));
+  size.height = Math.min(size.height, MAX_SCREENSHOT_HEIGHT);
   const screenshot = await page.screenshot({
     type: "jpeg",
     quality: 70,
     scale: "css",
     animations: "disabled",
     fullPage: true,
-    clip: { x: 0, y: 0, width: size.width, height: Math.min(size.height, MAX_SCREENSHOT_HEIGHT) },
+    clip: { x: 0, y: 0, ...size },
   });
+  const lines = await readOutline(page, size);
+  const axe = await runAxe(page);
+  // Stellen in eingebetteten Seiten (iframes) haben mehrere Selektoren und bleiben ohne Position.
+  const targets = [...axe.violations, ...axe.incomplete].flatMap((rule) => rule.nodes.map((node) => node.target));
+  const selectors = targets.flatMap((target) => (target.length === 1 && typeof target[0] === "string" ? [target[0]] : []));
   return {
     url: page.url(),
     title: await page.title(),
-    lines: await readOutline(page),
+    lines,
     firstScreen: firstScreen.toString("base64"),
     screenshot: `data:image/jpeg;base64,${screenshot.toString("base64")}`,
-    axe: await runAxe(page),
+    axe,
+    boxes: await readBoxes(page, [...new Set(selectors)], size),
   };
 }
 
@@ -119,7 +126,7 @@ export async function audit(input: string, options: { proxy?: ProxyOptions; ask?
     url,
     title,
     screenshots: { Handy: Handy.screenshot, Desktop: Desktop.screenshot },
-    findings: [...toFindings({ Handy: Handy.axe, Desktop: Desktop.axe }), ...findings].sort(bySeverity),
+    findings: [...toFindings({ Handy, Desktop }), ...findings].sort(bySeverity),
     ki,
   };
 }
