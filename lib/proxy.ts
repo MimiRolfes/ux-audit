@@ -13,7 +13,12 @@ export type ProxyOptions = {
   dial?: (ip: string, port: number) => Socket;
 };
 
-export type GuardProxy = { url: string; close: () => Promise<void> };
+export type GuardProxy = {
+  url: string;
+  /** Hosts, zu denen eine Verbindung verweigert wurde. */
+  blocked: Set<string>;
+  close: () => Promise<void>;
+};
 
 /**
  * Proxy, durch den der gesamte Browser-Verkehr läuft. Er löst jeden Namen einmal auf
@@ -25,6 +30,7 @@ export async function startGuardProxy({
   dial = (ip, port) => connect({ host: ip, port }),
 }: ProxyOptions = {}): Promise<GuardProxy> {
   const sockets = new Set<Socket>();
+  const blocked = new Set<string>();
   const track = (socket: Socket) => {
     sockets.add(socket);
     socket.on("error", () => socket.destroy());
@@ -33,10 +39,14 @@ export async function startGuardProxy({
 
   async function openChecked(url: URL): Promise<Socket> {
     const port = Number(url.port || 80);
-    if (!ALLOWED_PORTS.includes(port)) throw new BlockedAddressError(`Port ${port} ist gesperrt.`);
+    const refuse = (reason: string) => {
+      blocked.add(url.host);
+      return new BlockedAddressError(reason);
+    };
+    if (!ALLOWED_PORTS.includes(port)) throw refuse(`Port ${port} ist gesperrt.`);
 
     const ips = (await lookup(stripBrackets(url.hostname))).filter(isPublicIp);
-    if (ips.length === 0) throw new BlockedAddressError(`${url.hostname} ist keine öffentliche Adresse.`);
+    if (ips.length === 0) throw refuse(`${url.hostname} ist keine öffentliche Adresse.`);
 
     let lastError: unknown;
     for (const ip of ips) {
@@ -105,6 +115,7 @@ export async function startGuardProxy({
 
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    blocked,
     close: async () => {
       const closed = once(server, "close");
       server.close();

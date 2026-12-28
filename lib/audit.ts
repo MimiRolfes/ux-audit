@@ -1,0 +1,105 @@
+import type { AxeResults } from "axe-core";
+import { devices, type Browser, type BrowserContextOptions } from "playwright";
+import { BlockedAddressError, parseTargetUrl } from "./address.ts";
+import { runAxe, toFindings } from "./axe.ts";
+import { launchGuardedBrowser } from "./browser.ts";
+import { startGuardProxy, type GuardProxy, type ProxyOptions } from "./proxy.ts";
+import type { Report, Viewport } from "./report.ts";
+
+const AUDIT_TIMEOUT_MS = 60_000;
+const LOAD_TIMEOUT_MS = 30_000;
+const MAX_SCREENSHOT_HEIGHT = 8_000;
+
+/** Fehler, dessen Text wir der Person zeigen dürfen. */
+export class AuditError extends Error {
+  override name = "AuditError";
+}
+
+const deviceFor: Record<Viewport, BrowserContextOptions> = {
+  Handy: devices["Pixel 7"]!,
+  Desktop: { viewport: { width: 1440, height: 900 } },
+};
+
+type Capture = { url: string; title: string; html: string; screenshot: string; axe: AxeResults };
+
+async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: Viewport): Promise<Capture> {
+  const context = await browser.newContext({
+    ...deviceFor[viewport],
+    locale: "de-DE",
+    acceptDownloads: false,
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
+  // Eine blockierte Hauptseite sieht für den Browser wie ein normaler Ladefehler aus. Deshalb merken wir uns das letzte Ziel.
+  let target = url;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) target = new URL(request.url());
+  });
+  const response = await page.goto(url.href, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS }).catch((error) => {
+    console.error("Laden fehlgeschlagen:", error);
+    return null;
+  });
+  if (!response?.ok() && proxy.blocked.has(target.host)) {
+    throw new BlockedAddressError("Diese Adresse ist intern oder leitet auf eine interne Adresse weiter.");
+  }
+  if (!response) throw new AuditError("Die Seite konnte nicht geladen werden.");
+  if (!response.ok()) {
+    throw new AuditError(
+      `Die Seite antwortet mit Fehler ${response.status()}. Manche Seiten blockieren automatische Browser.`,
+    );
+  }
+  if (!response.headers()["content-type"]?.includes("html")) throw new AuditError("Das ist keine HTML-Seite.");
+  // Manche Seiten laden dauerhaft nach, deshalb warten wir höchstens 5 Sekunden.
+  await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.scrollHeight,
+  }));
+  const screenshot = await page.screenshot({
+    type: "jpeg",
+    quality: 70,
+    scale: "css",
+    animations: "disabled",
+    fullPage: true,
+    clip: { x: 0, y: 0, width: size.width, height: Math.min(size.height, MAX_SCREENSHOT_HEIGHT) },
+  });
+  return {
+    url: page.url(),
+    title: await page.title(),
+    html: await page.content(),
+    screenshot: `data:image/jpeg;base64,${screenshot.toString("base64")}`,
+    axe: await runAxe(page),
+  };
+}
+
+export async function audit(input: string, proxyOptions?: ProxyOptions): Promise<Report> {
+  const url = parseTargetUrl(input);
+  const proxy = await startGuardProxy(proxyOptions);
+  let browser: Browser | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    browser = await launchGuardedBrowser(proxy);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AuditError("Die Prüfung hat zu lange gedauert.")), AUDIT_TIMEOUT_MS);
+    });
+    const [mobile, desktop] = await Promise.race([
+      Promise.all([capture(browser, proxy, url, "Handy"), capture(browser, proxy, url, "Desktop")]),
+      timeout,
+    ]);
+    return {
+      url: desktop.url,
+      title: desktop.title,
+      screenshots: { Handy: mobile.screenshot, Desktop: desktop.screenshot },
+      findings: toFindings({ Handy: mobile.axe, Desktop: desktop.axe }),
+    };
+  } catch (error) {
+    if (error instanceof AuditError || error instanceof BlockedAddressError) throw error;
+    console.error("Prüfung fehlgeschlagen:", error);
+    throw new AuditError("Die Seite konnte nicht geprüft werden.");
+  } finally {
+    clearTimeout(timer);
+    await browser?.close();
+    await proxy.close();
+  }
+}
