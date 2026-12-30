@@ -83,6 +83,27 @@ form label { display: block; margin-bottom: .4rem; font-weight: 650; }
 .fix { margin-top: .5rem; white-space: pre-line; }
 .where { color: var(--quiet); font-size: .95rem; }
 
+/* Auswertung */
+a { color: var(--petrol); text-underline-offset: .2em; }
+a:hover { color: var(--mark); }
+h1.small { font-size: clamp(1.7rem, 4vw, 2.4rem); }
+h2.small { font-size: 1.25rem; letter-spacing: 0; }
+.sites { max-width: 46rem; margin-top: 2.5rem; }
+.sites .finding { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2rem; }
+.scores dd { margin: 0 0 .75rem; font-weight: 650; }
+.note { display: grid; gap: .5rem; justify-items: start; margin: 0; }
+.note textarea, .verdict select { width: 100%; padding: .6rem .75rem; border: 2px solid var(--petrol); border-radius: .4rem; background: var(--paper); color: inherit; font: inherit; }
+.note fieldset { margin: .25rem 0 .5rem; padding: 0; border: 0; }
+.note legend { padding: 0; font-weight: 650; }
+.note fieldset label { display: block; margin: .25rem 0; font-weight: 400; }
+.secondary { min-height: 3rem; padding: 0 1.25rem; border: 2px solid var(--petrol); border-radius: .4rem; background: none; color: var(--petrol); font-weight: 650; }
+.problems { padding-left: 1.5rem; }
+.problems li { margin-bottom: .5rem; }
+.claim { font-size: 1.0625rem; line-height: 1.35; }
+.verdict { display: grid; gap: .25rem; margin-top: .75rem; font-weight: 650; }
+.verdict select { font-weight: 400; }
+
 @media (min-width: 62rem) {
   .report { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 3rem; }
   .report > header { grid-column: 1 / -1; }

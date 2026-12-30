@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { SEVERITIES, VIEWPORTS, type Finding, type KiInfo, type Location, type Report, type Viewport } from "../lib/report.ts";
+import { Preview, scrollToBox } from "./preview.tsx";
+import { SEVERITIES, type Finding, type KiInfo, type Location, type Report, type Viewport } from "../lib/report.ts";
 
 const MAX_LOCATIONS = 10;
 
@@ -83,7 +84,7 @@ export function ReportView({ report }: { report: Report }) {
     if (!box || !element) return;
     setActive(location);
     element.scrollIntoView({ block: "nearest" });
-    element.scrollTo({ top: ((box.y + box.height / 2) / 100) * element.scrollHeight - element.clientHeight / 2 });
+    scrollToBox(element, box);
   }
 
   function toggle(finding: Finding) {
@@ -92,7 +93,7 @@ export function ReportView({ report }: { report: Report }) {
     setActive(null);
     // Nur im Screenshot scrollen, nicht die ganze Seite: Sonst springt der angeklickte Hinweis weg.
     const box = opening && finding.locations[0]?.boxes[viewport];
-    if (box && frame.current) frame.current.scrollTo({ top: (box.y / 100) * frame.current.scrollHeight - 80 });
+    if (box && frame.current) scrollToBox(frame.current, box);
   }
 
   const groups = [
@@ -108,36 +109,15 @@ export function ReportView({ report }: { report: Report }) {
         <p>{kiText(report.ki)}</p>
       </header>
 
-      <div className="preview">
-        <fieldset>
-          <legend>Ansicht</legend>
-          {VIEWPORTS.map((name) => (
-            <label key={name}>
-              <input type="radio" name="viewport" checked={viewport === name} onChange={() => { setViewport(name); setActive(null); }} />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-        <div className="frame" data-viewport={viewport} ref={frame} tabIndex={0} role="group" aria-label={`Screenshot ${viewport}`}>
-          <div className="shot">
-            <img src={report.screenshots[viewport]} alt={`${report.title || report.url}, Ansicht ${viewport}`} />
-            {marks.map((location, index) => {
-              const box = location.boxes[viewport];
-              return box && (
-                <span
-                  key={location.selector}
-                  className="mark"
-                  data-active={location === active}
-                  aria-hidden="true"
-                  style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.width}%`, height: `${box.height}%` }}
-                >
-                  <b>{index + 1}</b>
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      <Preview
+        screenshots={report.screenshots}
+        name={report.title || report.url}
+        viewport={viewport}
+        onViewport={(name) => { setViewport(name); setActive(null); }}
+        marks={marks}
+        active={active}
+        frame={frame}
+      />
 
       <div className="results">
         {groups.map(({ name, findings }) => (

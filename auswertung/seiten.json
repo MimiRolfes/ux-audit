@@ -1,0 +1,17 @@
+[
+  {"id": "w3c-demo", "url": "https://www.w3.org/WAI/demos/bad/before/home.html", "gruppe": "üben"},
+  {"id": "vgn", "url": "https://www.vgn.de/", "gruppe": "üben"},
+  {"id": "warentest", "url": "https://www.test.de/", "gruppe": "üben"},
+  {"id": "nabu", "url": "https://www.nabu.de/", "gruppe": "üben"},
+  {"id": "ikea", "url": "https://www.ikea.com/de/de/", "gruppe": "üben"},
+  {"id": "fau", "url": "https://www.fau.de/", "gruppe": "messen"},
+  {"id": "tafel", "url": "https://www.tafel.de/", "gruppe": "messen"},
+  {"id": "bundesregierung", "url": "https://www.bundesregierung.de/breg-de", "gruppe": "messen"},
+  {"id": "deutschlandfunk", "url": "https://www.deutschlandfunk.de/", "gruppe": "messen"},
+  {"id": "dm", "url": "https://www.dm.de/", "gruppe": "messen"},
+  {"id": "adfc", "url": "https://www.adfc.de/", "gruppe": "messen"},
+  {"id": "jugendherberge", "url": "https://www.jugendherberge.de/", "gruppe": "messen"},
+  {"id": "tiergarten-nuernberg", "url": "https://tiergarten.nuernberg.de/", "gruppe": "messen"},
+  {"id": "dlrg", "url": "https://www.dlrg.de/", "gruppe": "messen"},
+  {"id": "verbraucherzentrale", "url": "https://www.verbraucherzentrale.de/", "gruppe": "messen"}
+]
