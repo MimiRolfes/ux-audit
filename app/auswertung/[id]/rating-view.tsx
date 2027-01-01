@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import type { Rating } from "../../../lib/evaluation.ts";
 import type { Finding, Viewport } from "../../../lib/report.ts";
-import { Preview, scrollToBox } from "../../preview.tsx";
+import { plain } from "../../../lib/plain.ts";
+import { boxOf, Preview, scrollToBox, whyUnmarked } from "../../preview.tsx";
 
-const MAX_MARKS = 10;
 const ART = { messbar: "Messbar (Kontrast, Beschriftung, Alternativtext)", ux: "UX (Aufbau, Verständlichkeit, Call-to-Action)" };
 
 export function RatingView({ id, host, next, screenshots, saved, findings, kiPending }: {
@@ -24,7 +24,7 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
   const [viewport, setViewport] = useState<Viewport>("Desktop");
   const [rating, setRating] = useState(saved);
   const [error, setError] = useState("");
-  const [shown, setShown] = useState<Finding | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
 
   async function save(change: Partial<Rating>): Promise<boolean> {
     const before = rating;
@@ -62,10 +62,15 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
   }
 
   function show(finding: Finding) {
-    setShown(finding);
+    setSelected(finding.id);
     frame.current?.scrollIntoView({ block: "nearest" });
-    const box = finding.locations.find((location) => location.boxes[viewport])?.boxes[viewport];
+    const box = finding.locations.map((location) => boxOf(location, viewport)).find(Boolean);
     if (box && frame.current) scrollToBox(frame.current, box);
+  }
+
+  function select(finding: Finding) {
+    setSelected(finding.id);
+    document.getElementById(finding.id)?.scrollIntoView({ block: "nearest" });
   }
 
   return (
@@ -76,7 +81,7 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
           <h1 className="small">{host}</h1>
           <p>
             {rating.fertig
-              ? "Vergleiche jetzt jeden Hinweis mit deiner Liste."
+              ? "Vergleiche jetzt jeden Hinweis mit deiner Liste. Die Nummern im Bild gehören zu den Hinweisen."
               : "Sieh dir beide Ansichten an und notiere, was dich stört. Was das Tool gefunden hat, siehst du erst nach dem Abschließen."}
           </p>
         </header>
@@ -85,7 +90,9 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
           name={host}
           viewport={viewport}
           onViewport={setViewport}
-          marks={shown?.locations.slice(0, MAX_MARKS) ?? []}
+          marks={findings.map((finding, index) => ({ number: index + 1, finding }))}
+          selected={selected}
+          onSelect={select}
           frame={frame}
         />
         <div className="results">
@@ -131,17 +138,19 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
             <section>
               <h2 className="small">Hinweise des Tools ({findings.length})</h2>
               <ul className="findings">
-                {findings.map((finding) => (
-                  <li key={finding.id} className="finding">
-                    <h3 className="claim">{finding.problem}</h3>
+                {findings.map((finding, index) => (
+                  <li key={finding.id} id={finding.id} className="finding" data-selected={finding.id === selected}>
+                    <h3 className="claim"><b className="number">{index + 1}</b> {plain(finding).problem}</h3>
                     <p className="meta">
                       <span className="severity" data-severity={finding.severity}>{finding.severity}</span>
                       <span>{finding.category ? `KI, ${finding.category}` : finding.source}</span>
-                      <button type="button" className="link" onClick={() => show(finding)}>
-                        {finding.locations.length} {finding.locations.length === 1 ? "Stelle" : "Stellen"} zeigen
-                      </button>
+                      {whyUnmarked(finding, viewport) ?? (
+                        <button type="button" className="link" aria-label={`Hinweis ${index + 1} im Bild zeigen`} onClick={() => show(finding)}>
+                          Im Bild zeigen
+                        </button>
+                      )}
                     </p>
-                    <p className="fix">{finding.locations[0]?.fix}</p>
+                    <p className="fix">{finding.locations[0] && plain(finding).fix(finding.locations[0])}</p>
                     <label className="verdict">
                       Dein Urteil
                       <select

@@ -52,7 +52,7 @@ Du bekommst zwei Screenshots (erster Bildschirm auf Handy und Desktop) und den s
 Regeln:
 - Melde nur Probleme, die du am Material belegen kannst. Höchstens 8, die wichtigsten zuerst. Eine leere Liste ist eine gute Antwort, wenn nichts stört.
 - "zitat" ist wörtlich aus dem Feld "text" genau einer Zeile kopiert. Fehlt etwas, zitiere die Stelle, an der es stehen müsste.
-- Schreibe Deutsch, einfach und konkret.`;
+- Schreibe Deutsch, einfach und konkret, für Menschen ohne Programmierkenntnisse. Keine Fachbegriffe.`;
 
 const withoutBox = ({ tag, text }: Line) => ({ tag, text });
 
