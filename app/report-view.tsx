@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { boxOf, MAX_LOCATIONS, Preview, scrollToBox, whyUnmarked } from "./preview.tsx";
+import { boxOf, Crop, MAX_LOCATIONS, Preview, scrollToBox, whyUnmarked } from "./preview.tsx";
 import { plain } from "../lib/plain.ts";
-import { SEVERITIES, type Finding, type KiInfo, type Location, type Report, type Viewport } from "../lib/report.ts";
+import { SEVERITIES, type Finding, type KiInfo, type Report, type Viewport } from "../lib/report.ts";
 
 function kiText(ki: KiInfo): string {
   if (ki.mode === "aus") return `Die KI hat nicht mitgeprüft. ${ki.reason}`;
@@ -24,96 +24,91 @@ function summary(findings: Finding[]): string {
   return `${sure.length} ${sure.length === 1 ? "Problem" : "Probleme"}: ${parts.join(", ")}.`;
 }
 
-function FindingItem({ finding, number, open, onToggle, viewport, active, onShow }: {
+function FindingItem({ finding, number, open, onToggle, viewport, screenshot, place, onPlace }: {
   finding: Finding;
   number: number;
   open: boolean;
   onToggle: () => void;
   viewport: Viewport;
-  active: Location | null;
-  onShow: (location: Location) => void;
+  screenshot: string;
+  place: number;
+  onPlace: (place: number) => void;
 }) {
-  const shown = finding.locations.slice(0, MAX_LOCATIONS);
+  const count = Math.min(finding.locations.length, MAX_LOCATIONS);
+  const location = finding.locations[place];
+  const box = location && boxOf(location, viewport);
   const { problem, fix } = plain(finding);
-  const sameFix = shown.length > 1 && shown.every((location) => fix(location) === fix(shown[0]!));
   const unmarked = whyUnmarked(finding, viewport);
-  const hidden = finding.locations.length - shown.length;
   return (
-    <li id={finding.id} className="finding" data-open={open}>
+    <li id={finding.id} className="finding">
       <h4>
         <button type="button" aria-expanded={open} onClick={onToggle}><b className="number">{number}</b><span>{problem}</span></button>
       </h4>
-      <p className="meta">
-        <span className="severity" data-severity={finding.severity}>{finding.severity}</span>
-        <span>{finding.category ? `KI, ${finding.category}` : finding.source}</span>
-        <span>{finding.locations.length} {finding.locations.length === 1 ? "Stelle" : "Stellen"}</span>
-      </p>
-      {open && (
-        <>
-        {sameFix && <p className="fix">{fix(shown[0]!)}</p>}
-        {unmarked && <p className="where">{unmarked}</p>}
-        <ul className="locations">
-          {shown.map((location, index) => (
-            <li key={location.selector} data-active={location === active}>
-              {!sameFix && <p className="fix">{fix(location)}</p>}
-              {finding.source === "KI" && <p className="where">Stelle: „{location.html}“</p>}
-              {boxOf(location, viewport) && (
-                <button type="button" className="link" onClick={() => onShow(location)}>{shown.length > 1 ? `Stelle ${index + 1} im Bild zeigen` : "Im Bild zeigen"}</button>
-              )}
-              <details>
-                <summary>Für Entwickler</summary>
-                <pre tabIndex={0}>{location.html}</pre>
-                {finding.source === "axe" && <p className="fix">{finding.problem}{"\n"}{location.fix}</p>}
-                <p className="where"><code>{location.selector}</code> {location.viewports.join(" und ")}</p>
-              </details>
-            </li>
-          ))}
-          {hidden > 0 && <li className="more">und {hidden} weitere</li>}
-        </ul>
-        </>
+      {open && location && (
+        <div className="detail">
+          <p className="fix"><strong>So geht es besser:</strong> {fix(location)}</p>
+          {finding.source === "KI" && <p>Stelle: „{location.html}“</p>}
+          {box && <Crop src={screenshot} box={box} />}
+          {count > 1 && (
+            <div className="pager">
+              <button type="button" className="secondary" onClick={() => onPlace((place + count - 1) % count)}>Zurück</button>
+              <button type="button" className="secondary" onClick={() => onPlace((place + 1) % count)}>Weiter</button>
+              <span role="status">Stelle {place + 1} von {count}{finding.locations.length > count && `, insgesamt ${finding.locations.length}`}</span>
+            </div>
+          )}
+          {unmarked ? <p className="where">{unmarked}</p> : !box && <p className="where">Diese Stelle ist in der Ansicht {viewport} nicht sichtbar.</p>}
+          <p className="meta">
+            <span className="severity" data-severity={finding.severity}>{finding.severity}</span>
+            <span>{finding.category ? `von der KI, ${finding.category}` : "gemessen mit axe"}</span>
+          </p>
+          <details>
+            <summary>Für Entwickler</summary>
+            <pre tabIndex={0}>{location.html}</pre>
+            {finding.source === "axe" && <p className="fix">{finding.problem}{"\n"}{location.fix}</p>}
+            <p className="where"><code>{location.selector}</code> {location.viewports.join(" und ")}</p>
+          </details>
+        </div>
       )}
     </li>
   );
 }
 
-export function ReportView({ report }: { report: Report }) {
+export function ReportView({ report, example = false }: { report: Report; example?: boolean }) {
   const title = useRef<HTMLHeadingElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport>("Desktop");
   const [openId, setOpenId] = useState<string | null>(report.findings[0]?.id ?? null);
-  const [active, setActive] = useState<Location | null>(null);
+  const [place, setPlace] = useState(0);
 
-  useEffect(() => title.current?.focus(), []);
+  useEffect(() => {
+    if (!example) title.current?.focus();
+  }, [example]);
 
   // Unsichere Punkte nur zeigen, wenn sie offen sind. Sonst verdecken sie die echten Probleme.
   const marks = report.findings
     .map((finding, index) => ({ number: index + 1, finding }))
     .filter(({ finding }) => !finding.needsReview || finding.id === openId);
 
-  function show(location: Location) {
-    const box = boxOf(location, viewport);
-    const element = frame.current;
-    if (!box || !element) return;
-    setActive(location);
-    element.scrollIntoView({ block: "nearest" });
-    scrollToBox(element, box);
+  // Nur im Screenshot scrollen, nicht die ganze Seite: Sonst springt der angeklickte Hinweis weg.
+  function show(finding: Finding, index: number) {
+    setPlace(index);
+    const box = finding.locations[index] && boxOf(finding.locations[index], viewport);
+    if (box && frame.current) scrollToBox(frame.current, box);
   }
 
   function toggle(finding: Finding) {
     const opening = finding.id !== openId;
     setOpenId(opening ? finding.id : null);
-    setActive(null);
-    // Nur im Screenshot scrollen, nicht die ganze Seite: Sonst springt der angeklickte Hinweis weg.
-    const box = opening && finding.locations.map((location) => boxOf(location, viewport)).find(Boolean);
-    if (box && frame.current) scrollToBox(frame.current, box);
+    // Mit der ersten Stelle beginnen, die man in dieser Ansicht auch sieht.
+    if (opening) show(finding, Math.max(0, finding.locations.slice(0, MAX_LOCATIONS).findIndex((location) => boxOf(location, viewport))));
   }
 
   function select(finding: Finding) {
-    setOpenId(finding.id);
-    setActive(null);
+    if (finding.id !== openId) toggle(finding);
     document.getElementById(finding.id)?.scrollIntoView({ block: "nearest" });
   }
 
+  const open = report.findings.find((finding) => finding.id === openId);
   const groups = [
     { name: "Probleme", findings: report.findings.filter((finding) => !finding.needsReview) },
     { name: "Bitte selbst nachsehen", findings: report.findings.filter((finding) => finding.needsReview) },
@@ -122,20 +117,20 @@ export function ReportView({ report }: { report: Report }) {
   return (
     <section className="report" aria-labelledby="report-title">
       <header>
-        <h2 id="report-title" ref={title} tabIndex={-1}>{summary(report.findings)}</h2>
-        <p>{report.title && `${report.title}, `}<span className="url">{report.url}</span></p>
-        <p>{kiText(report.ki)}</p>
+        <h2 id="report-title" ref={title} tabIndex={-1}>{example ? "Beispiel: drei Stellen zum Nachbessern" : summary(report.findings)}</h2>
+        {!example && <p>{report.title && `${report.title}, `}<span className="url">{report.url}</span></p>}
+        {!example && <p>{kiText(report.ki)}</p>}
       </header>
 
       <Preview
         screenshots={report.screenshots}
         name={report.title || report.url}
         viewport={viewport}
-        onViewport={(name) => { setViewport(name); setActive(null); }}
+        onViewport={setViewport}
         marks={marks}
         selected={openId}
         onSelect={select}
-        active={active}
+        active={open?.locations[place]}
         frame={frame}
       />
 
@@ -152,14 +147,15 @@ export function ReportView({ report }: { report: Report }) {
                   open={finding.id === openId}
                   onToggle={() => toggle(finding)}
                   viewport={viewport}
-                  active={active}
-                  onShow={show}
+                  screenshot={report.screenshots[viewport]}
+                  place={place}
+                  onPlace={(index) => show(finding, index)}
                 />
               ))}
             </ul>
           </section>
         ))}
-        <p>Automatische Tests finden nicht alle Barrieren. Auch eine Seite ohne Treffer kann Hürden haben.</p>
+        {!example && <p>Automatische Tests finden nicht alle Barrieren. Auch eine Seite ohne Treffer kann Hürden haben.</p>}
       </div>
     </section>
   );

@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { Rating } from "../../../lib/evaluation.ts";
 import type { Finding, Viewport } from "../../../lib/report.ts";
 import { plain } from "../../../lib/plain.ts";
-import { boxOf, Preview, scrollToBox, whyUnmarked } from "../../preview.tsx";
+import { boxOf, Crop, Preview, scrollToBox, whyUnmarked } from "../../preview.tsx";
 
 const ART = { messbar: "Messbar (Kontrast, Beschriftung, Alternativtext)", ux: "UX (Aufbau, Verständlichkeit, Call-to-Action)" };
 
@@ -151,6 +151,9 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
                       )}
                     </p>
                     <p className="fix">{finding.locations[0] && plain(finding).fix(finding.locations[0])}</p>
+                    {finding.locations.map((location) => boxOf(location, viewport)).filter((box) => box !== undefined).slice(0, 1).map((box) => (
+                      <Crop key={viewport} src={screenshots[viewport]} box={box} />
+                    ))}
                     <label className="verdict">
                       Dein Urteil
                       <select

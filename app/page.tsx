@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { Report } from "../lib/report.ts";
+import { EXAMPLE } from "../lib/example.ts";
 import { ReportView } from "./report-view.tsx";
 
 const EXAMPLES = [
@@ -46,14 +47,14 @@ export default function Home() {
 
   return (
     <main>
+      <div className="hero">
       <header className="intro">
-        <h1>Wo hakt es auf deiner Webseite?</h1>
+        <h1>Sieh deine Webseite mit anderen Augen.</h1>
         <p>
-          Du bekommst Screenshots von Handy und Desktop, auf denen die Problemstellen markiert sind. Kontraste, Beschriftungen
-          und andere messbare Barrieren prüft axe. Aufbau, Verständlichkeit und Call-to-Action bewertet eine KI.
+          Seitenblick markiert direkt im Bild, wo Besucher hängen bleiben, und sagt dir, was du ändern kannst.
         </p>
         <form onSubmit={submit}>
-          <label htmlFor="url">Adresse der Seite</label>
+          <label htmlFor="url">Adresse deiner Seite</label>
           <div className="row">
             <input ref={input} id="url" type="url" required maxLength={2000} placeholder="https://" aria-describedby="examples" />
             <button className="primary" aria-disabled={loading}>{loading ? "Wird geprüft" : "Seite prüfen"}</button>
@@ -68,7 +69,12 @@ export default function Home() {
         <p role="status" className="status">{loading ? "Die Seite wird geladen und geprüft. Das dauert höchstens drei Minuten." : ""}</p>
         <p role="alert" className="error">{error}</p>
       </header>
-      {report && <ReportView report={report} />}
+      <svg className="eye" viewBox="0 0 44 28" aria-hidden="true">
+        <path d="M2 14Q22-10 42 14Q22 38 2 14z" fill="currentColor" />
+        <circle cx="14" cy="14" r="7" fill="var(--accent)" />
+      </svg>
+      </div>
+      {report ? <ReportView report={report} /> : !loading && <ReportView report={EXAMPLE} example />}
     </main>
   );
 }

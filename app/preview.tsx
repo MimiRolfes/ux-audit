@@ -21,6 +21,21 @@ export function scrollToBox(frame: HTMLElement, box: Box) {
   frame.scrollTo({ top: ((box.y + box.height / 2) / 100) * frame.scrollHeight - frame.clientHeight / 2 });
 }
 
+/** Ausschnitt rund um eine Stelle. Am Handy steht der Screenshot sonst zu weit weg vom Hinweis. */
+export function Crop({ src, box }: { src: string; box: Box }) {
+  const zoom = Math.min(400, Math.max(100, 6000 / Math.max(box.width, 1)));
+  // Prozente in translate beziehen sich auf das Bild selbst. So liegt die Mitte der Stelle in der Mitte des Ausschnitts.
+  const transform = `translate(-${box.x + box.width / 2}%, -${box.y + box.height / 2}%)`;
+  return (
+    <div className="crop" aria-hidden="true">
+      <div style={{ width: `${zoom}%`, transform }}>
+        <img src={src} alt="" />
+        <span className="mark" data-selected="true" style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.width}%`, height: `${box.height}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Screenshot, in dem jede Markierung die Nummer ihres Hinweises trägt, umschaltbar zwischen Handy und Desktop. */
 export function Preview({ screenshots, name, viewport, onViewport, marks, selected, active = null, onSelect, frame }: {
   screenshots: Record<Viewport, string>;

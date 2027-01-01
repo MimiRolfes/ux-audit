@@ -2,7 +2,7 @@ import Link from "next/link";
 import { claims, readFrozen, readRating, score, SITES, type Count } from "../../lib/evaluation.ts";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Auswertung, ux-audit" };
+export const metadata = { title: "Auswertung, Seitenblick" };
 
 function percent({ hits, total }: Count): string {
   return total === 0 ? "noch nichts bewertet" : `${Math.round((hits / total) * 100)} % (${hits} von ${total})`;
