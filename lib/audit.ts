@@ -5,6 +5,7 @@ import { runAxe, toFindings } from "./axe.ts";
 import { launchGuardedBrowser } from "./browser.ts";
 import { analyze, type Ask } from "./ki.ts";
 import { readBoxes, readOutline, type Line } from "./outline.ts";
+import { clearCookieWindow, scrollThrough } from "./overlay.ts";
 import { startGuardProxy, type GuardProxy, type ProxyOptions } from "./proxy.ts";
 import { bySeverity, type Box, type Report, type Viewport } from "./report.ts";
 
@@ -22,13 +23,15 @@ const deviceFor: Record<Viewport, BrowserContextOptions> = {
   Desktop: { viewport: { width: 1440, height: 900 } },
 };
 
-type Capture = { url: string; title: string; lines: Line[]; firstScreen: string; screenshot: string; axe: AxeResults; boxes: Map<string, Box> };
+type Capture = { url: string; title: string; lines: Line[]; firstScreen: string; screenshot: string; axe: AxeResults; boxes: Map<string, Box>; cookieWindow: boolean };
 
 async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: Viewport): Promise<Capture> {
   const context = await browser.newContext({
     ...deviceFor[viewport],
     locale: "de-DE",
     acceptDownloads: false,
+    // Sonst sind Texte, die beim Scrollen einblenden, im Bild halb durchsichtig und der Kontrast wird falsch gemessen.
+    reducedMotion: "reduce",
     serviceWorkers: "block",
   });
   const page = await context.newPage();
@@ -53,8 +56,10 @@ async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: 
   if (!response.headers()["content-type"]?.includes("html")) throw new AuditError("Das ist keine HTML-Seite.");
   // Manche Seiten laden dauerhaft nach, deshalb warten wir höchstens 5 Sekunden.
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+  const cookieWindow = await clearCookieWindow(page);
 
   const firstScreen = await page.screenshot({ type: "jpeg", quality: 70, scale: "css", animations: "disabled" });
+  await scrollThrough(page, MAX_SCREENSHOT_HEIGHT);
   const size = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
     height: document.documentElement.scrollHeight,
@@ -81,6 +86,7 @@ async function capture(browser: Browser, proxy: GuardProxy, url: URL, viewport: 
     screenshot: `data:image/jpeg;base64,${screenshot.toString("base64")}`,
     axe,
     boxes: await readBoxes(page, [...new Set(selectors)], size),
+    cookieWindow,
   };
 }
 
@@ -128,5 +134,6 @@ export async function audit(input: string, options: { proxy?: ProxyOptions; ask?
     screenshots: { Handy: Handy.screenshot, Desktop: Desktop.screenshot },
     findings: [...toFindings({ Handy, Desktop }), ...findings].sort(bySeverity),
     ki,
+    cookieWindow: Handy.cookieWindow || Desktop.cookieWindow,
   };
 }

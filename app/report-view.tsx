@@ -120,6 +120,7 @@ export function ReportView({ report, example = false }: { report: Report; exampl
         <h2 id="report-title" ref={title} tabIndex={-1}>{example ? "Beispiel: drei Stellen zum Nachbessern" : summary(report.findings)}</h2>
         {!example && <p>{report.title && `${report.title}, `}<span className="url">{report.url}</span></p>}
         {!example && <p>{kiText(report.ki)}</p>}
+        {report.cookieWindow && <p>Das Cookie-Fenster haben wir vorher weggeräumt, ohne zuzustimmen. Es ist nicht mitgeprüft.</p>}
       </header>
 
       <Preview

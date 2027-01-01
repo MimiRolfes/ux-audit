@@ -46,4 +46,6 @@ export type Report = {
   screenshots: Record<Viewport, string>;
   findings: Finding[];
   ki: KiInfo;
+  /** true, wenn vor der Prüfung ein Cookie-Fenster weggeräumt wurde. */
+  cookieWindow?: boolean;
 };
