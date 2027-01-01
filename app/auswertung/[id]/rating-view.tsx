@@ -8,7 +8,7 @@ import type { Finding, Viewport } from "../../../lib/report.ts";
 import { plain } from "../../../lib/plain.ts";
 import { boxOf, Crop, Preview, scrollToBox, whyUnmarked } from "../../preview.tsx";
 
-const ART = { messbar: "Messbar (Kontrast, Beschriftung, Alternativtext)", ux: "UX (Aufbau, Verständlichkeit, Call-to-Action)" };
+const ART = { messbar: "Messbar (Kontrast, Größe, Abstand)", ux: "UX (Aufbau, Verständlichkeit, Call-to-Action)" };
 
 export function RatingView({ id, host, next, screenshots, saved, findings, kiPending }: {
   id: string;
@@ -163,6 +163,7 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
                         <option value="" disabled>Bitte wählen</option>
                         <option value="falsch">Falsch, das ist kein Problem</option>
                         <option value="neu">Richtig, stand nicht auf meiner Liste</option>
+                        <option value="unklar">Kann ich nicht beurteilen</option>
                         {rating.probleme.map((problem, index) => (
                           <option key={problem.id} value={problem.id}>Trifft {index + 1}: {problem.text.slice(0, 60)}</option>
                         ))}
@@ -171,6 +172,7 @@ export function RatingView({ id, host, next, screenshots, saved, findings, kiPen
                   </li>
                 ))}
               </ul>
+              {findings.length === 0 && <p>Gemessen wurde hier nichts, was man im Bild sieht.</p>}
               {kiPending && <p>Die KI-Hinweise fehlen noch. Du bewertest sie später hier.</p>}
               {next && <p><Link href={`/auswertung/${next}`}>Weiter zur nächsten Seite</Link></p>}
             </section>

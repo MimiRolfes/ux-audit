@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { boxOf, Crop, MAX_LOCATIONS, Preview, scrollToBox, whyUnmarked } from "./preview.tsx";
 import { plain } from "../lib/plain.ts";
-import { SEVERITIES, type Finding, type KiInfo, type Report, type Viewport } from "../lib/report.ts";
+import { isVisible, SEVERITIES, type Finding, type KiInfo, type Report, type Viewport } from "../lib/report.ts";
 
 function kiText(ki: KiInfo): string {
   if (ki.mode === "aus") return `Die KI hat nicht mitgeprüft. ${ki.reason}`;
@@ -17,8 +17,8 @@ function kiText(ki: KiInfo): string {
 }
 
 function summary(findings: Finding[]): string {
-  const sure = findings.filter((finding) => !finding.needsReview);
-  if (sure.length === 0) return "Keine Probleme gefunden.";
+  const sure = findings.filter((finding) => !finding.needsReview && isVisible(finding));
+  if (sure.length === 0) return "Keine sichtbaren Probleme gemessen.";
   const counts = SEVERITIES.map((severity) => [sure.filter((finding) => finding.severity === severity).length, severity] as const);
   const parts = counts.filter(([count]) => count > 0).map(([count, severity]) => `${count} ${severity}`);
   return `${sure.length} ${sure.length === 1 ? "Problem" : "Probleme"}: ${parts.join(", ")}.`;
@@ -77,17 +77,24 @@ export function ReportView({ report, example = false }: { report: Report; exampl
   const title = useRef<HTMLHeadingElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport>("Desktop");
-  const [openId, setOpenId] = useState<string | null>(report.findings[0]?.id ?? null);
+  // Sichtbares zuerst, danach Unsicheres, ganz hinten die reinen Code-Hinweise.
+  const groups = [
+    { name: "Probleme", findings: report.findings.filter((finding) => isVisible(finding) && !finding.needsReview) },
+    { name: "Bitte selbst nachsehen", findings: report.findings.filter((finding) => isVisible(finding) && finding.needsReview) },
+    { name: "Unsichtbare Technik", technical: true, findings: report.findings.filter((finding) => !isVisible(finding)) },
+  ].filter(({ findings }) => findings.length > 0);
+  const ordered = groups.flatMap(({ findings }) => findings);
+  const [openId, setOpenId] = useState<string | null>(ordered[0] && isVisible(ordered[0]) ? ordered[0].id : null);
   const [place, setPlace] = useState(0);
 
   useEffect(() => {
     if (!example) title.current?.focus();
   }, [example]);
 
-  // Unsichere Punkte nur zeigen, wenn sie offen sind. Sonst verdecken sie die echten Probleme.
-  const marks = report.findings
+  // Unsichere Punkte und Code-Hinweise nur zeigen, wenn sie offen sind. Sonst verdecken sie die echten Probleme.
+  const marks = ordered
     .map((finding, index) => ({ number: index + 1, finding }))
-    .filter(({ finding }) => !finding.needsReview || finding.id === openId);
+    .filter(({ finding }) => (isVisible(finding) && !finding.needsReview) || finding.id === openId);
 
   // Nur im Screenshot scrollen, nicht die ganze Seite: Sonst springt der angeklickte Hinweis weg.
   function show(finding: Finding, index: number) {
@@ -109,15 +116,10 @@ export function ReportView({ report, example = false }: { report: Report; exampl
   }
 
   const open = report.findings.find((finding) => finding.id === openId);
-  const groups = [
-    { name: "Probleme", findings: report.findings.filter((finding) => !finding.needsReview) },
-    { name: "Bitte selbst nachsehen", findings: report.findings.filter((finding) => finding.needsReview) },
-  ].filter(({ findings }) => findings.length > 0);
-
   return (
     <section className="report" aria-labelledby="report-title">
       <header>
-        <h2 id="report-title" ref={title} tabIndex={-1}>{example ? "Beispiel: drei Stellen zum Nachbessern" : summary(report.findings)}</h2>
+        <h2 id="report-title" ref={title} tabIndex={-1}>{example ? "Beispiel: zwei Stellen zum Nachbessern" : summary(report.findings)}</h2>
         {!example && <p>{report.title && `${report.title}, `}<span className="url">{report.url}</span></p>}
         {!example && <p>{kiText(report.ki)}</p>}
         {report.cookieWindow && <p>Das Cookie-Fenster haben wir vorher weggeräumt, ohne zuzustimmen. Es ist nicht mitgeprüft.</p>}
@@ -136,15 +138,14 @@ export function ReportView({ report, example = false }: { report: Report; exampl
       />
 
       <div className="results">
-        {groups.map(({ name, findings }) => (
-          <section key={name}>
-            <h3>{name}</h3>
+        {groups.map(({ name, findings, technical }) => {
+          const list = (
             <ul className="findings">
               {findings.map((finding) => (
                 <FindingItem
                   key={finding.id}
                   finding={finding}
-                  number={report.findings.indexOf(finding) + 1}
+                  number={ordered.indexOf(finding) + 1}
                   open={finding.id === openId}
                   onToggle={() => toggle(finding)}
                   viewport={viewport}
@@ -154,8 +155,16 @@ export function ReportView({ report, example = false }: { report: Report; exampl
                 />
               ))}
             </ul>
-          </section>
-        ))}
+          );
+          if (!technical) return <section key={name}><h3>{name}</h3>{list}</section>;
+          return (
+            <section key={name}>
+              <h3>{name}</h3>
+              <p className="where">Im Design nicht zu sehen. Wichtig für Menschen, die sich die Seite vorlesen lassen oder ohne Maus bedienen.</p>
+              <details><summary>{findings.length} {findings.length === 1 ? "Hinweis" : "Hinweise"} anzeigen</summary>{list}</details>
+            </section>
+          );
+        })}
         {!example && <p>Automatische Tests finden nicht alle Barrieren. Auch eine Seite ohne Treffer kann Hürden haben.</p>}
       </div>
     </section>

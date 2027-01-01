@@ -31,6 +31,13 @@ export type Finding = {
   locations: Location[];
 };
 
+const VISIBLE_RULES = ["color-contrast", "link-in-text-block", "target-size"];
+
+/** Design-Hinweise sieht man im Bild. Alles andere von axe betrifft nur den Code, zum Beispiel fehlende Namen beim Vorlesen. */
+export function isVisible({ source, id }: Pick<Finding, "source" | "id">): boolean {
+  return source === "KI" || VISIBLE_RULES.includes(id.replace(/^axe-(fehler|pruefen)-/, ""));
+}
+
 /** Ob die KI mitgeprüft hat. "dropped" zählt Hinweise, deren Stelle es auf der Seite nicht gibt. */
 export type KiInfo = { mode: "live" | "test"; dropped: number } | { mode: "aus"; reason: string };
 

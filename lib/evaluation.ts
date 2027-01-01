@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import sites from "../auswertung/seiten.json" with { type: "json" };
 import type { Material } from "./ki.ts";
-import type { Finding, Report } from "./report.ts";
+import { isVisible, type Finding, type Report } from "./report.ts";
 
 /** Mit den Übungsseiten wird der Prompt verbessert, nur die Messseiten zählen fürs Ergebnis. */
 export type Site = { id: string; url: string; gruppe: "üben" | "messen" };
@@ -23,8 +23,8 @@ export const Rating = z.object({
   ),
   /** Ab hier ist die Problemliste fest, und die Hinweise des Tools werden sichtbar. */
   fertig: z.boolean(),
-  /** Hinweis-ID -> "falsch", "neu" (richtig, stand aber nicht auf der Liste) oder die ID des getroffenen Problems. */
-  urteile: z.record(z.string(), z.string().regex(/^(falsch|neu|p\d+)$/)),
+  /** Hinweis-ID -> "falsch", "unklar" (kann ich nicht beurteilen, zählt nicht), "neu" (richtig, stand aber nicht auf der Liste) oder die ID des getroffenen Problems. */
+  urteile: z.record(z.string(), z.string().regex(/^(falsch|neu|unklar|p\d+)$/)),
 });
 export type Rating = z.infer<typeof Rating>;
 export const EMPTY_RATING: Rating = { probleme: [], fertig: false, urteile: {} };
@@ -57,9 +57,12 @@ export function checkChange(before: Rating, after: Rating): string | null {
   return unknown ? "Dieses Problem steht nicht auf deiner Liste." : null;
 }
 
-/** Punkte, bei denen axe selbst unsicher ist, sind keine Behauptung und zählen nicht mit. */
+/**
+ * Was ein Mensch am Bild beurteilen kann. Unsichtbare Code-Hinweise zählen nicht mit,
+ * ebenso Punkte, bei denen axe selbst unsicher ist.
+ */
 export function claims(frozen: Pick<Frozen, "report" | "ki">): Finding[] {
-  return [...frozen.report.findings.filter((finding) => !finding.needsReview), ...(frozen.ki?.findings ?? [])];
+  return [...frozen.report.findings.filter((finding) => !finding.needsReview && isVisible(finding)), ...(frozen.ki?.findings ?? [])];
 }
 
 export type Count = { hits: number; total: number };
@@ -77,7 +80,7 @@ export function score(pages: { rating: Rating; findings: Finding[] }[]): Score {
     if (!rating.fertig) continue;
     const verdicts = findings.flatMap((finding) => {
       const verdict = rating.urteile[finding.id];
-      return verdict ? [{ source: finding.source, verdict }] : [];
+      return verdict && verdict !== "unklar" ? [{ source: finding.source, verdict }] : [];
     });
     for (const problem of rating.probleme) {
       const count = problem.art === "messbar" ? result.trefferMessbar : result.trefferUx;

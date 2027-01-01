@@ -15,7 +15,7 @@ export const PLAIN: Record<string, [problem: string, fix: string]> = {
   label: ["Das Eingabefeld hat keine Beschriftung. Beim Vorlesen bleibt unklar, was man eintragen soll.", "Das Feld beschriften und die Beschriftung fest mit dem Feld verbinden."],
   "label-title-only": ["Die Beschriftung des Feldes erscheint erst, wenn man mit der Maus darüberfährt.", "Eine Beschriftung danebensetzen, die immer sichtbar ist."],
   "select-name": ["Die Auswahlliste hat keine Beschriftung. Beim Vorlesen bleibt unklar, was man auswählen soll.", "Die Liste beschriften und die Beschriftung fest mit ihr verbinden."],
-  "aria-input-field-name": ["Das Eingabefeld hat keinen Namen. Beim Vorlesen bleibt unklar, was man eintragen soll.", "Eine Beschriftung oder einen unsichtbaren Namen hinterlegen."],
+  "aria-input-field-name": ["Ein Bedienelement, zum Beispiel ein Auswahlfeld oder eine Bilderleiste, hat keinen Namen. Beim Vorlesen bleibt unklar, worum es geht.", "Eine Beschriftung oder einen unsichtbaren Namen hinterlegen."],
   "label-content-name-mismatch": ["Der sichtbare Text und der hinterlegte Name passen nicht zusammen. Wer die Seite per Sprache steuert, sagt das sichtbare Wort, und nichts passiert.", "Den sichtbaren Text wörtlich in den hinterlegten Namen aufnehmen."],
   "empty-heading": ["Hier steht eine Überschrift ohne Text. Beim Vorlesen wird sie angekündigt, aber es kommt nichts.", "Die leere Überschrift füllen oder entfernen."],
   "heading-order": ["Bei den Überschriften wird eine Ebene übersprungen. Wer sich beim Vorlesen daran orientiert, denkt, dass ein Abschnitt fehlt.", "Die Ebenen ohne Lücke vergeben: nach einer Hauptüberschrift folgt die zweite Ebene, dann die dritte."],

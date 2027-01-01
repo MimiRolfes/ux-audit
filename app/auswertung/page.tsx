@@ -18,7 +18,7 @@ export default function EvaluationPage() {
       ? "noch nicht erfasst"
       : !rating.fertig
         ? rating.probleme.length === 0 ? "offen" : `${rating.probleme.length} notiert, noch nicht abgeschlossen`
-        : open > 0 ? `${open} Hinweise zu prüfen` : frozen.ki ? "fertig" : "axe fertig, KI fehlt noch";
+        : open > 0 ? `${open} Hinweise zu prüfen` : frozen.ki ? "fertig" : "fertig, KI-Hinweise fehlen noch";
     return { ...site, rating, findings, status, frozen: frozen !== null };
   });
   const result = score(pages.filter((page) => page.gruppe === "messen"));
@@ -47,7 +47,7 @@ export default function EvaluationPage() {
         <dl className="scores">
           <dt>Messbare Probleme gefunden</dt><dd>{percent(result.trefferMessbar)}</dd>
           <dt>UX-Probleme gefunden</dt><dd>{percent(result.trefferUx)}</dd>
-          <dt>Falsche Hinweise von axe</dt><dd>{percent(result.falschAxe)}</dd>
+          <dt>Falsche gemessene Hinweise</dt><dd>{percent(result.falschAxe)}</dd>
           <dt>Falsche Hinweise der KI</dt><dd>{percent(result.falschKi)}</dd>
         </dl>
       </section>

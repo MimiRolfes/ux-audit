@@ -13,7 +13,7 @@ const done: Rating = {
     { id: "p3", text: "Unklar", art: "ux" },
   ],
   fertig: true,
-  urteile: { "axe-1": "p1", "axe-2": "p1", "axe-3": "falsch", "ki-0": "p2", "ki-1": "neu" },
+  urteile: { "axe-1": "p1", "axe-2": "p1", "axe-3": "falsch", "ki-0": "p2", "ki-1": "neu", "ki-2": "unklar" },
 };
 
 test("15 Seiten: 5 zum Üben, 10 zum Messen, jede nur einmal", () => {
@@ -23,7 +23,7 @@ test("15 Seiten: 5 zum Üben, 10 zum Messen, jede nur einmal", () => {
 });
 
 test("Treffer und falsche Hinweise werden getrennt gezählt", () => {
-  const findings = [finding("axe-1", "axe"), finding("axe-2", "axe"), finding("axe-3", "axe"), finding("axe-4", "axe"), finding("ki-0", "KI"), finding("ki-1", "KI")];
+  const findings = [finding("axe-1", "axe"), finding("axe-2", "axe"), finding("axe-3", "axe"), finding("axe-4", "axe"), finding("ki-0", "KI"), finding("ki-1", "KI"), finding("ki-2", "KI")];
   assert.deepEqual(score([{ rating: done, findings }, { rating: { ...done, fertig: false }, findings }]), {
     trefferMessbar: { hits: 1, total: 1 }, // zwei Hinweise auf dasselbe Problem zählen einmal
     trefferUx: { hits: 1, total: 2 },
@@ -32,9 +32,9 @@ test("Treffer und falsche Hinweise werden getrennt gezählt", () => {
   });
 });
 
-test("unsichere axe-Punkte zählen nicht als Behauptung", () => {
-  const report = { findings: [finding("a", "axe"), finding("b", "axe", true)] } as never;
-  assert.deepEqual(claims({ report, ki: null }).map(({ id }) => id), ["a"]);
+test("beurteilt wird nur, was sicher und im Bild zu sehen ist", () => {
+  const report = { findings: [finding("axe-fehler-color-contrast", "axe"), finding("axe-pruefen-color-contrast", "axe", true), finding("axe-fehler-region", "axe")] } as never;
+  assert.deepEqual(claims({ report, ki: { findings: [finding("ki-0", "KI")], dropped: 0 } }).map(({ id }) => id), ["axe-fehler-color-contrast", "ki-0"]);
 });
 
 test("nach dem Abschluss bleibt die Liste fest", () => {
