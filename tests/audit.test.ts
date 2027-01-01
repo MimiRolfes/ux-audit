@@ -36,6 +36,13 @@ const pages: Record<string, { status?: number; type?: string; location?: string;
       root.querySelectorAll("button")[1].onclick = () => root.firstChild.remove();
     </script>`),
   },
+  "/cookies-abdunklung": {
+    body: html(`<p>Inhalt</p><div id="host"></div><script>
+      const root = host.attachShadow({ mode: "open" });
+      root.innerHTML = '<div id="dunkel" style="position:fixed;inset:0;background:#000"></div><div style="position:fixed;inset:20px;background:#fff"><nav>Cookies</nav><button>Auswahl</button></div>';
+      setInterval(() => { if (root.getElementById("dunkel").style.display === "none") document.querySelector("h1").textContent = "Hell"; }, 20);
+    </script>`),
+  },
   "/cookies-komponente": {
     body: html(`<p>Inhalt</p><cookie-fenster style="position:fixed;inset:0;background:#fff"></cookie-fenster><script>
       document.querySelector("cookie-fenster").attachShadow({ mode: "open" }).innerHTML = "<h2>Wir nutzen Cookies</h2><x-knopf>Auswahl</x-knopf>";
@@ -122,6 +129,11 @@ test("Cookie-Fenster werden weggeräumt, aber nie mit Zustimmung", async () => {
     assert.deepEqual(texts, ["Test", "Inhalt"], path);
     assert.equal(report.cookieWindow, true, path);
   }
+});
+
+test("die Abdunklung hinter dem Cookie-Fenster verschwindet mit", async () => {
+  const { texts } = await readTexts("/cookies-abdunklung");
+  assert.deepEqual(texts, ["Hell", "Inhalt"]);
 });
 
 test("ein Ablehnen-Knopf ohne Cookie-Bezug bleibt unberührt", async () => {

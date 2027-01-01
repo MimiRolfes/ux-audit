@@ -3,7 +3,7 @@ import type { Page } from "playwright";
 // Nur Ablehnen, nie zustimmen. Der ganze Knopftext muss passen: "Nur essentielle Cookies akzeptieren" ja, "Alle akzeptieren" nein.
 const REJECT = new RegExp(
   `^\\s*(${[
-    "((alle|alles|optionale|nicht notwendige) )?(cookies )?ablehnen",
+    "((alle|alles|optionale|nicht notwendige) )?(cookies )?(ablehnen|verweigern)",
     "ablehnen und (schließen|fortfahren)",
     "nicht (einverstanden|zustimmen|akzeptieren)",
     "(nur|ausschließlich) (technisch )?(essen[tz]ielle|notwendige|erforderliche)( cookies)?( (akzeptieren|zulassen|erlauben|verwenden))?",
@@ -53,26 +53,30 @@ export async function clearCookieWindow(page: Page): Promise<boolean> {
     const floating = (element: Element) =>
       getComputedStyle(element).position === "fixed" || element.matches("dialog[open], [role=dialog], [aria-modal=true]");
     const hide = (element: Element) => (element as HTMLElement).style.setProperty("display", "none", "important");
+    // Zum Fenster gehört oft noch eine leere, dunkle Fläche über der ganzen Seite.
+    const hideBackdrop = (root: Document | ShadowRoot) => {
+      for (const element of root.querySelectorAll("*")) {
+        const { width, height } = element.getBoundingClientRect();
+        const covers = width >= innerWidth && height >= innerHeight && getComputedStyle(element).position === "fixed";
+        if (covers && !element.textContent?.trim() && element.contains(root.elementFromPoint(innerWidth / 2, innerHeight / 2))) hide(element);
+      }
+    };
     const search = (root: Document | ShadowRoot): boolean => {
       for (const element of root.querySelectorAll("*")) {
         if (element.shadowRoot && search(element.shadowRoot)) return true;
         // Bei Web-Komponenten steht der Inhalt im Shadow DOM, das Element selbst wirkt leer.
         const content = element.shadowRoot ?? element;
         if (!/cookie/i.test(content.textContent ?? "") || (content === element && !element.querySelector("button, a, [role=button], input"))) continue;
-        if (!floating(element) || element.querySelector("main, nav") || !element.checkVisibility()) continue;
+        if (!floating(element) || !element.checkVisibility()) continue;
+        // Schwebende Menüs der Seite selbst nicht ausblenden, nur weil darin ein Link zu Cookies steht.
+        if (root === document && element.querySelector("main, nav")) continue;
         hide(element);
+        hideBackdrop(root);
         return true;
       }
       return false;
     };
-    if (!search(document)) return false;
-    // Zum Fenster gehört oft noch eine leere, dunkle Fläche über der ganzen Seite.
-    for (const element of document.querySelectorAll("body *")) {
-      const { width, height } = element.getBoundingClientRect();
-      const covers = width >= innerWidth && height >= innerHeight && getComputedStyle(element).position === "fixed";
-      if (covers && !element.textContent?.trim() && element.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))) hide(element);
-    }
-    return true;
+    return search(document);
   });
 }
 
